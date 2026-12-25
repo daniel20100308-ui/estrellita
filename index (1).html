@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi estrellita</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icono-192.png">
+<meta name="theme-color" content="#1b1d4a">
+<style>
+  :root{--noche:#1b1d4a;--cielo:#2b2e6b;--luz:#ffd86b;--rosa:#f3a6c8;--texto:#f6f3ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--noche);color:var(--texto);font-family:Georgia,serif;line-height:1.6;text-align:center;padding:24px 16px 100px}
+  main{max-width:520px;margin:auto}
+  h1{font-size:2.4rem;font-weight:400;margin:16px 0;color:var(--luz)}
+  h2{font-weight:400;color:var(--rosa)}
+  section{display:none}
+  section.activa{display:block}
+  .estrella{font-size:6rem;color:var(--luz);text-shadow:0 0 30px var(--luz);line-height:1.2}
+  .bloque{background:var(--cielo);border-radius:16px;padding:16px;margin:16px 0}
+  img{width:100%;border-radius:12px;display:block}
+  iframe{width:100%;height:152px;border:0;border-radius:12px}
+  summary{cursor:pointer;font-size:1.1rem}
+  button{font:inherit;cursor:pointer;border:0;background:none;color:var(--texto);padding:8px}
+  .boton{background:var(--luz);color:var(--noche);border-radius:30px;padding:10px 20px}
+  input,textarea{display:block;width:100%;font:inherit;margin:8px 0;padding:8px;border-radius:8px;border:0}
+  textarea{min-height:140px}
+  nav{position:fixed;bottom:0;left:0;right:0;background:var(--cielo);display:flex;justify-content:space-around;padding:10px}
+  nav button.activa{color:var(--luz);text-decoration:underline}
+  #inicio.activa{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 130px)}
+  body{background:radial-gradient(1.5px 1.5px at 20% 30%,#fff,transparent),radial-gradient(1px 1px at 70% 15%,#fff,transparent),radial-gradient(1.5px 1.5px at 85% 60%,#fff,transparent),radial-gradient(1px 1px at 35% 75%,#fff,transparent),linear-gradient(#12133a,#3b2a6b 70%,#7a3f7d) fixed;min-height:100vh}
+  #inicio h1{font-style:italic;font-size:3.2rem;margin:8px 0}
+  #contador{font-size:2rem;color:var(--texto);margin:0 0 32px}
+  #textoRazon{font-size:1.3rem;font-style:italic;min-height:2em}
+  #acceso{max-width:360px;margin:20vh auto}
+  body:not(.dentro) main,body:not(.dentro) nav,body.dentro #acceso{display:none}
+  body:not(.admin) .solo-admin{display:none!important}
+  input[type=file]{cursor:pointer;padding:14px;border:2px dashed var(--luz);border-radius:16px;background:rgba(255,216,107,.1);color:var(--texto)}
+  input[type=file]::file-selector-button{display:block;width:100%;min-height:56px;margin:0 0 10px;font:bold 1.1rem Georgia,serif;cursor:pointer;border:0;border-radius:30px;background:linear-gradient(90deg,var(--luz),var(--rosa));color:var(--noche)}
+  .boton{min-height:52px;transition:transform .15s}
+  .boton:hover{transform:scale(1.05)}
+  .boton:active{transform:scale(.95)}
+  .corazon{position:fixed;bottom:-40px;font-size:1.8rem;color:var(--rosa);pointer-events:none;animation:subir 3s ease-in forwards}
+  @keyframes subir{to{transform:translateY(-110vh) rotate(25deg);opacity:0}}
+  .estrella{animation:brillar 2.5s ease-in-out infinite}
+  @keyframes brillar{50%{transform:scale(1.15);text-shadow:0 0 55px var(--luz)}}
+  section.activa{animation:aparecer .5s ease-out}
+  @keyframes aparecer{from{opacity:0;transform:translateY(12px)}}
+  details[open]>:not(summary){animation:aparecer .4s ease-out}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.corazon{display:none}}
+  #mas{animation:latir 1.2s ease-in-out infinite;box-shadow:0 0 30px var(--luz)}
+  #mas[hidden]{display:none}
+  @keyframes latir{50%{transform:scale(1.12)}}
+  .chispa{position:fixed;left:50%;top:50%;font-size:2rem;color:var(--luz);pointer-events:none;animation:estallar 2s ease-out forwards}
+  @keyframes estallar{to{transform:translate(var(--x),var(--y)) rotate(360deg) scale(1.8);opacity:0}}
+  @media (prefers-reduced-motion:reduce){.chispa{display:none}}
+</style>
+</head>
+<body>
+<form id="acceso">
+  <div class="estrella">★</div>
+  <input id="clave" type="password" autocomplete="new-password" placeholder="Contraseña" aria-label="Contraseña" required>
+  <button class="boton">Entrar</button>
+  <p id="error" aria-live="polite"></p>
+</form>
+<main>
+  <button type="button" id="salir">🔒 Salir</button>
+  <section id="inicio" class="activa">
+    <div class="estrella">★</div>
+    <h1>Mi estrellita</h1>
+    <button class="boton" id="razon">¿Por qué te amo? Tal vez...</button>
+    <p id="textoRazon" aria-live="polite"></p>
+    <button class="boton" id="mas" hidden>Eso y mucho más</button>
+  </section>
+  <section id="canciones"><h1>Canciones que me llevan a ti</h1>
+    <details class="bloque solo-admin"><summary>➕ Agregar canción</summary><form data-tipo="canciones"><label>Canción (archivo de audio)<input name="sonido" type="file" accept="audio/*,.mp3,.m4a" required></label><input name="motivo" placeholder="¿Por qué te recuerda a ella?" aria-label="Motivo" required><label>Foto de referencia (opcional)<input name="imagen" type="file" accept="image/*"></label><button class="boton">Guardar</button></form></details>
+  </section>
+  <section id="fotos"><h1>Nosotros</h1>
+    <details class="bloque solo-admin"><summary>➕ Agregar foto</summary><form data-tipo="fotos"><input name="imagen" type="file" accept="image/*" aria-label="Foto" required><input name="texto" placeholder="Descripción" aria-label="Descripción" required><button class="boton">Guardar</button></form></details>
+  </section>
+  <section id="cartas"><h1>Cartas para ti</h1>
+    <details class="bloque solo-admin"><summary>➕ Escribir carta</summary><form data-tipo="cartas"><input name="titulo" placeholder="Título" aria-label="Título" required><textarea name="texto" placeholder="Mi estrellita..." aria-label="Carta" required></textarea><button class="boton">Guardar</button></form></details>
+  </section>
+</main>
+<nav>
+  <button data-ver="inicio" class="activa">Inicio</button>
+  <button data-ver="canciones">Canciones</button>
+  <button data-ver="fotos">Fotos</button>
+  <button data-ver="cartas">Cartas</button>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* ===== PEGA AQUÍ TUS DATOS ===== */
+const SUPABASE_URL = "https://zjjxllszvadbthkspyzm.supabase.co";
+const SUPABASE_KEY = "sb_publishable_MEUi1L5KCPq3AkMlJ1EPQw_1KgF8gIK"; // la publishable o anon, NUNCA la secret
+const RAZONES = [
+  "Por tu sonrisa.",
+  "Por tu mirada.",
+  "Por tu voz.",
+  "Por tu ternura.",
+  "Por tu personalidad.",
+  "Por tus abrazos.",
+  "Por tus ocurrencias.",
+  "Por la felicidad que me das.",
+  "Por tus pequeños detalles.",
+  "Por simplemente ser tú.",
+  "Porque iluminas mi universo.",
+  "Porque eres mi estrella favorita.",
+  "Porque mi amor por ti es infinito.",
+  "Porque entre millones de galaxias siempre te elegiría.",
+  "Porque eres el centro de mi pequeño universo.",
+  "Porque eres mi melodía favorita.",
+  "Porque tu voz es mi canción preferida.",
+  "Porque le das ritmo a mi vida.",
+  "Porque eres mi nota perfecta.",
+  "Porque nuestra historia es mi canción favorita."
+];
+let pendientes = [];
+/* =============================== */
+
+const CUENTAS = ["admin@estrellita.app", "citlali@estrellita.app"];
+const $ = id => document.getElementById(id);
+let nube = null;
+if (SUPABASE_URL.startsWith("http")) {
+  nube = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
+}
+
+
+function crear(etiqueta, padre, props) {
+  const el = Object.assign(document.createElement(etiqueta), props);
+  padre.appendChild(el);
+  return el;
+}
+
+async function mostrar(fila) {
+  const d = fila.datos;
+  const caja = crear(fila.tipo === "cartas" ? "details" : "div", $(fila.tipo), { className: "bloque item" });
+  if (fila.tipo === "cartas") {
+    crear("summary", caja, { textContent: "💌 " + d.titulo });
+    crear("p", caja, { textContent: d.texto }).style.whiteSpace = "pre-line";
+  }
+  const borrar = crear("button", caja, { textContent: "Borrar", className: "solo-admin" });
+  borrar.onclick = async () => {
+    if (!confirm("¿Borrar esto?")) return;
+    const { error } = await nube.from("cosas").delete().eq("id", fila.id);
+    if (error) return alert("No se pudo borrar.");
+    const rutas = [d.imagen, d.sonido].filter(Boolean);
+    if (rutas.length) await nube.storage.from("recuerdos").remove(rutas);
+    caja.remove();
+  };
+  if (fila.tipo === "cartas") return;
+  const url = async ruta => (await nube.storage.from("recuerdos").createSignedUrl(ruta, 86400)).data?.signedUrl;
+  const texto = d.motivo || d.texto;
+  if (d.imagen) caja.insertBefore(Object.assign(new Image(), { alt: texto, src: await url(d.imagen) }), borrar);
+  if (d.sonido) {
+    const audio = crear("audio", caja, { controls: true, src: await url(d.sonido) });
+    audio.style.width = "100%";
+    caja.insertBefore(audio, borrar);
+  }
+  caja.insertBefore(Object.assign(document.createElement("p"), { textContent: texto }), borrar);
+}
+
+async function cargar() {
+  const { data, error } = await nube.from("cosas").select("*").order("id");
+  if (error) return alert("No se pudo cargar. Revisa tu conexión.");
+  document.querySelectorAll(".item").forEach(e => e.remove());
+  data.forEach(mostrar);
+}
+
+$("acceso").onsubmit = async e => {
+  e.preventDefault();
+  if (!nube) return $("error").textContent = "Falta poner los datos de Supabase";
+  const password = $("clave").value;
+  e.target.reset();
+  $("error").textContent = "Entrando...";
+  for (const email of CUENTAS) {
+    const { error } = await nube.auth.signInWithPassword({ email, password });
+    if (error) continue;
+    $("error").textContent = "";
+    document.body.classList.toggle("admin", email === CUENTAS[0]);
+    document.body.classList.add("dentro");
+    return cargar();
+  }
+  $("error").textContent = "No pude entrar. Revisa la contraseña o tu conexión";
+};
+
+let eligiendo = false;
+function bloquear() {
+  document.querySelectorAll("audio").forEach(a => a.pause());
+  document.body.classList.remove("dentro");
+}
+$("salir").onclick = bloquear;
+document.addEventListener("click", e => { if (e.target.type === "file") eligiendo = true; });
+window.addEventListener("focus", () => setTimeout(() => eligiendo = false, 1000));
+document.addEventListener("visibilitychange", () => {
+  const sonando = [...document.querySelectorAll("audio")].some(a => !a.paused);
+  if (document.hidden && !eligiendo && !sonando) bloquear();
+});
+window.addEventListener("pageshow", e => { if (e.persisted) bloquear(); });
+document.addEventListener("play", e => {
+  document.querySelectorAll("audio").forEach(a => { if (a !== e.target) a.pause(); });
+}, true);
+
+async function reducir(archivo) {
+  const imagen = await createImageBitmap(archivo);
+  const escala = Math.min(1, 1200 / Math.max(imagen.width, imagen.height));
+  const lienzo = document.createElement("canvas");
+  lienzo.width = imagen.width * escala;
+  lienzo.height = imagen.height * escala;
+  lienzo.getContext("2d").drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+  return new Promise(listo => lienzo.toBlob(listo, "image/jpeg", 0.8));
+}
+
+async function subir(contenido, extension) {
+  const ruta = Date.now() + "-" + Math.random().toString(36).slice(2) + "." + extension;
+  const { error } = await nube.storage.from("recuerdos").upload(ruta, contenido, { contentType: contenido.type });
+  if (error) throw error;
+  return ruta;
+}
+
+document.querySelectorAll("form[data-tipo]").forEach(form => {
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const boton = form.querySelector("button");
+    boton.disabled = true;
+    boton.textContent = "Guardando...";
+    try {
+      const datos = Object.fromEntries(new FormData(form));
+      if (datos.imagen?.size) datos.imagen = await subir(await reducir(datos.imagen), "jpg");
+      else delete datos.imagen;
+      if (datos.sonido) datos.sonido = await subir(datos.sonido, datos.sonido.name.split(".").pop().toLowerCase());
+      const { data, error } = await nube.from("cosas").insert({ tipo: form.dataset.tipo, datos }).select().single();
+      if (error) throw error;
+      mostrar(data);
+      form.reset();
+    } catch {
+      alert("No se pudo guardar. Revisa tu conexión y el tamaño del archivo.");
+    }
+    boton.disabled = false;
+    boton.textContent = "Guardar";
+  };
+});
+
+function celebrar() {
+  for (let i = 0; i < 50; i++) {
+    const c = crear("span", document.body, { className: "chispa", textContent: ["★", "♥", "✨"][i % 3] });
+    c.style.setProperty("--x", (Math.random() - 0.5) * 100 + "vw");
+    c.style.setProperty("--y", (Math.random() - 0.5) * 100 + "vh");
+    c.style.animationDelay = Math.random() * 0.8 + "s";
+    c.onanimationend = () => c.remove();
+  }
+}
+$("mas").onclick = celebrar;
+
+$("razon").addEventListener("click", () => {
+  if (!pendientes.length) pendientes = [...RAZONES];
+  $("textoRazon").textContent = pendientes.splice(Math.floor(Math.random() * pendientes.length), 1)[0];
+  if (!pendientes.length && $("mas").hidden) {
+    $("mas").hidden = false;
+    celebrar();
+  }
+  for (let i = 0; i < 12; i++) {
+    const c = crear("span", document.body, { className: "corazon", textContent: "♥" });
+    c.style.left = Math.random() * 90 + "%";
+    c.style.animationDelay = Math.random() + "s";
+    c.onanimationend = () => c.remove();
+  }
+});
+
+document.querySelectorAll("nav button").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll("section, nav button").forEach(e => e.classList.remove("activa"));
+    b.classList.add("activa");
+    $(b.dataset.ver).classList.add("activa");
+    window.scrollTo(0, 0);
+  };
+});
+</script>
+</body>
+</html>
