@@ -73,10 +73,10 @@
     <button class="boton" id="mas" hidden>Eso y mucho más</button>
   </section>
   <section id="canciones"><h1>Canciones que me llevan a ti</h1>
-    <details class="bloque solo-admin"><summary>➕ Agregar canción</summary><form data-tipo="canciones"><label>Canción (archivo de audio)<input name="sonido" type="file" accept="audio/*,.mp3,.m4a" required></label><input name="motivo" placeholder="¿Por qué te recuerda a ella?" aria-label="Motivo" required><label>Foto de referencia (opcional)<input name="imagen" type="file" accept="image/*"></label><button class="boton">Guardar</button></form></details>
+    <details class="bloque solo-admin"><summary>➕ Agregar canción</summary><form data-tipo="canciones"><label>Canción (audio)<input name="sonido" type="file" accept="audio/*,.mp3,.m4a"></label><label>Video (opcional, máximo 50 MB)<input name="video" type="file" accept="video/*"></label><input name="motivo" placeholder="¿Por qué te recuerda a ella?" aria-label="Motivo" required><label>Foto de referencia (opcional)<input name="imagen" type="file" accept="image/*"></label><button class="boton">Guardar</button></form></details>
   </section>
   <section id="fotos"><h1>Nosotros</h1>
-    <details class="bloque solo-admin"><summary>➕ Agregar foto</summary><form data-tipo="fotos"><input name="imagen" type="file" accept="image/*" aria-label="Foto" required><input name="texto" placeholder="Descripción" aria-label="Descripción" required><button class="boton">Guardar</button></form></details>
+    <details class="bloque solo-admin"><summary>➕ Agregar foto</summary><form data-tipo="fotos"><label>Puedes elegir varias fotos<input name="imagen" type="file" accept="image/*" multiple required></label><input name="texto" placeholder="Descripción (opcional)" aria-label="Descripción"><button class="boton">Guardar</button></form></details>
   </section>
   <section id="cartas"><h1>Cartas para ti</h1>
     <details class="bloque solo-admin"><summary>➕ Escribir carta</summary><form data-tipo="cartas"><input name="titulo" placeholder="Título" aria-label="Título" required><textarea name="texto" placeholder="Mi estrellita..." aria-label="Carta" required></textarea><button class="boton">Guardar</button></form></details>
@@ -145,7 +145,7 @@ async function mostrar(fila) {
     if (!confirm("¿Borrar esto?")) return;
     const { error } = await nube.from("cosas").delete().eq("id", fila.id);
     if (error) return alert("No se pudo borrar.");
-    const rutas = [d.imagen, d.sonido].filter(Boolean);
+    const rutas = [d.imagen, d.sonido, d.video].filter(Boolean);
     if (rutas.length) await nube.storage.from("recuerdos").remove(rutas);
     caja.remove();
   };
@@ -157,6 +157,11 @@ async function mostrar(fila) {
     const audio = crear("audio", caja, { controls: true, src: await url(d.sonido) });
     audio.style.width = "100%";
     caja.insertBefore(audio, borrar);
+  }
+  if (d.video) {
+    const video = crear("video", caja, { controls: true, playsInline: true, preload: "metadata", src: await url(d.video) });
+    video.style.cssText = "width:100%;border-radius:12px";
+    caja.insertBefore(video, borrar);
   }
   caja.insertBefore(Object.assign(document.createElement("p"), { textContent: texto }), borrar);
 }
@@ -187,19 +192,19 @@ $("acceso").onsubmit = async e => {
 
 let eligiendo = false;
 function bloquear() {
-  document.querySelectorAll("audio").forEach(a => a.pause());
+  document.querySelectorAll("audio, video").forEach(a => a.pause());
   document.body.classList.remove("dentro");
 }
 $("salir").onclick = bloquear;
 document.addEventListener("click", e => { if (e.target.type === "file") eligiendo = true; });
 window.addEventListener("focus", () => setTimeout(() => eligiendo = false, 1000));
 document.addEventListener("visibilitychange", () => {
-  const sonando = [...document.querySelectorAll("audio")].some(a => !a.paused);
+  const sonando = [...document.querySelectorAll("audio, video")].some(a => !a.paused);
   if (document.hidden && !eligiendo && !sonando) bloquear();
 });
 window.addEventListener("pageshow", e => { if (e.persisted) bloquear(); });
 document.addEventListener("play", e => {
-  document.querySelectorAll("audio").forEach(a => { if (a !== e.target) a.pause(); });
+  document.querySelectorAll("audio, video").forEach(a => { if (a !== e.target) a.pause(); });
 }, true);
 
 async function reducir(archivo) {
@@ -223,35 +228,47 @@ document.querySelectorAll("form[data-tipo]").forEach(form => {
   form.onsubmit = async e => {
     e.preventDefault();
     const boton = form.querySelector("button");
-    boton.disabled = true;
-    boton.textContent = "Guardando...";
-    try {
-      const datos = Object.fromEntries(new FormData(form));
-      if (datos.imagen?.size) datos.imagen = await subir(await reducir(datos.imagen), "jpg");
-      else delete datos.imagen;
-      if (datos.sonido) datos.sonido = await subir(datos.sonido, datos.sonido.name.split(".").pop().toLowerCase());
-      const { data, error } = await nube.from("cosas").insert({ tipo: form.dataset.tipo, datos }).select().single();
+    const campos = new FormData(form);
+    const tipo = form.dataset.tipo;
+    const texto = Object.fromEntries([...campos].filter(([, v]) => typeof v === "string"));
+    const [sonido, video] = ["sonido", "video"].map(n => campos.get(n)?.size ? campos.get(n) : null);
+    const imagenes = campos.getAll("imagen").filter(f => f.size);
+    if (tipo === "canciones" && !sonido && !video) return alert("Elige un audio o un video.");
+    if ([sonido, video].some(f => f && f.size > 50 * 1024 * 1024)) return alert("Cada archivo debe pesar menos de 50 MB.");
+
+    async function guardar(datos) {
+      const { data, error } = await nube.from("cosas").insert({ tipo, datos }).select().single();
       if (error) throw error;
       mostrar(data);
+    }
+    const extension = f => f.name.split(".").pop().toLowerCase();
+
+    boton.disabled = true;
+    boton.textContent = "Guardando...";
+    let listas = 0;
+    try {
+      if (tipo === "fotos") {
+        for (const foto of imagenes) {
+          boton.textContent = "Subiendo " + (listas + 1) + " de " + imagenes.length;
+          await guardar({ ...texto, imagen: await subir(await reducir(foto), "jpg") });
+          listas++;
+        }
+      } else {
+        const datos = { ...texto };
+        if (imagenes[0]) datos.imagen = await subir(await reducir(imagenes[0]), "jpg");
+        if (sonido) datos.sonido = await subir(sonido, extension(sonido));
+        if (video) datos.video = await subir(video, extension(video));
+        await guardar(datos);
+      }
       form.reset();
     } catch {
-      alert("No se pudo guardar. Revisa tu conexión y el tamaño del archivo.");
+      alert(listas ? "Se guardaron " + listas + " fotos. Vuelve a elegir solo las que faltan." : "No se pudo guardar. Revisa tu conexión y el archivo.");
+      if (listas) form.reset();
     }
     boton.disabled = false;
     boton.textContent = "Guardar";
   };
 });
-
-function celebrar() {
-  for (let i = 0; i < 50; i++) {
-    const c = crear("span", document.body, { className: "chispa", textContent: ["★", "♥", "✨"][i % 3] });
-    c.style.setProperty("--x", (Math.random() - 0.5) * 100 + "vw");
-    c.style.setProperty("--y", (Math.random() - 0.5) * 100 + "vh");
-    c.style.animationDelay = Math.random() * 0.8 + "s";
-    c.onanimationend = () => c.remove();
-  }
-}
-$("mas").onclick = celebrar;
 
 $("razon").addEventListener("click", () => {
   if (!pendientes.length) pendientes = [...RAZONES];
